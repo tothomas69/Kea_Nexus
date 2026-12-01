@@ -135,7 +135,7 @@ Data persisted in Docker named volume `keanexus_data` mounted at `/app/data/`.
   reservations.
   Purely descriptive — says nothing about whether the lease's hostname is real
 - `build_hostname_override_sets(config)` / `real_hostname(lease, override_ips,
-override_macs)` / `distinct_real_hostnames(leases, config)` — a Kea
+override_macs)` — a Kea
   reservation's `hostname` field, when set to a **non-empty value**, is
   admin-typed free text that Kea echoes back on the live lease, discarding
   the device's actual DHCP-negotiated name. KeaNexus no longer
@@ -151,9 +151,6 @@ override_macs)` / `distinct_real_hostnames(leases, config)` — a Kea
   of this check used `"hostname" in r`, which treated every reservation as
   permanently overridden regardless of value, making the masked state
   unfixable by any resave since there was nothing left to strip.
-  `distinct_real_hostnames` feeds the Devices screen's Add/Edit device
-  hostname picker so it only offers hostnames that will actually match a
-  live lease, rather than a reservation label that never will
 - `with_reservation_saved(config, original_mac, mac, ip)` /
   `with_reservation_removed(config, mac)` / `has_drop_class(r)` —
   reservation edits that return a copy, changing only MAC and address and
@@ -198,9 +195,8 @@ override_macs)` / `distinct_real_hostnames(leases, config)` — a Kea
 
 - Help in the masthead opens a table of contents built from each article's
   own `## ` headings (`web/help_content.py`); an article opens in the Help modal
-- `docs_library.ARTICLES` is the allowlist: currently Devices and Who's Online
-  (`devices-and-whos-online.md`: the registry, the ARP sweep, and fixing a
-  sweep that fails). The as-built guide and PRD are developer notes and stay out
+- `docs_library.ARTICLES` is the allowlist: currently Who's Online
+  (`whos-online.md`: the ARP sweep, and fixing a sweep that fails). The as-built guide and PRD are developer notes and stay out
   of the app deliberately
 - **`read_article` refuses anything not in `ARTICLES`, before any path is
   built.** The filename arrives from a URL, so joining it onto the docs
@@ -217,9 +213,12 @@ override_macs)` / `distinct_real_hostnames(leases, config)` — a Kea
 - Table: `reservation_labels` — KeaNexus-only display label for a Reservations-tab
   entry (mac_address PK, label), entirely decoupled from Kea's own config. See
   `helpers.py`'s hostname-override note above for why this exists
-- Table: `device_registry` — friendly names for devices (friendly_name PK,
-  hostname, group_tag, notes). Keyed on friendly_name rather than MAC — a device
-  can change its MAC; the hostname on its lease is what finds it. The columns
+- Table: `device_registry` — **no longer used by the UI** (the Devices screen
+  was removed in December 2026; Reservations labels name devices now). Kept,
+  along with `get_devices` / `get_device` / `upsert_device` / `delete_device`,
+  so an existing database loses nothing; dropping the table is a later
+  migration. Was friendly names for devices (friendly_name PK, hostname,
+  group_tag, notes), keyed on friendly_name and found by lease hostname. The columns
   os_fingerprint, last_seen_mac_address, last_seen_ip_address, last_seen_at,
   last_quarantined_at and is_quarantined are left over from the removed
   quarantine service: still in the schema so an existing database needs no
@@ -318,7 +317,7 @@ are in `docs/fastapi-htmx-migration.md`. Runs as the `keanexus` compose service
 uses host networking so it can ARP-sweep the LAN, and `PORT=8502` keeps the
 port the Streamlit UI used, so Nginx Proxy Manager's upstream did not change). Phase 0 is the groundwork: sign
 in/out, the page layout, Help and the health check. Phase 1 is the real
-Overview, and 1b adds its charts. Phase 2 was the Quarantine screen (removed in November 2026, together with the keanexus-quarantine service; its registry lives on as the Devices screen), phase 3 the Leases screen and the background liveness sweep, phase 4 Reservations, phase 5 Maintenance, phase 6 Settings and Users. Every screen is now built; phase 7 is the cutover.
+Overview, and 1b adds its charts. Phase 2 was the Quarantine screen (removed in November 2026, together with the keanexus-quarantine service; its registry lived on as the Devices screen until December 2026, when that was removed too, since Reservations labels already name devices), phase 3 the Leases screen and the background liveness sweep, phase 4 Reservations, phase 5 Maintenance, phase 6 Settings and Users. Every screen is now built; phase 7 is the cutover.
 
 - `main.py` — `create_app(start_background_work, start_liveness_sweep)`. The
   lifespan runs `init_db()`, `bootstrap_admin_from_env()` and, when allowed, the
@@ -361,28 +360,25 @@ Overview, and 1b adds its charts. Phase 2 was the Quarantine screen (removed in 
   that panel carries `.htmx-request`: a poll that swapped the Leases table
   mid-sweep, or the Maintenance panels mid-Clear, would drop the action's
   answer. The Overview's key figures have their own `/fragments/kpis`
-  (30 s, `overview-changed`), so the Online and Devices counts follow a sweep
+  (30 s, `overview-changed`), so the Online now count follows a sweep
 - **Overview (`routes/overview.py`, `overview_data.py`, `static/overview.js`).**
   Key figures (pool use with a green/amber/red bar, active leases and new
-  leases in 24 h, reservations, and Devices: how many are registered and how
-  many answered the last sweep), the Address Map and Activity. All the shaping
-  is in the pure `overview_data.py` (`pool_figures`, `map_cells`,
-  `devices_by_ip`, `activity`) and `devices_data.device_rows`; the route only
-  fetches and renders
+  leases in 24 h, reservations, and Online now: how many addresses answered
+  the last sweep, and how long ago), the Address Map and Activity. All the
+  shaping is in the pure `overview_data.py` (`pool_figures`, `map_cells`,
+  `activity`); the route only fetches and renders
     - **Address Map:** 256 server-rendered squares plus every cell's details as
       one JSON blob (`#address-cells`), so the Alpine component in
       `overview.js` shows the hover card without a single request. Clicking
       pins the card, which then offers **Edit** (static entry, for addresses
       that can hold one) to admins. One display-only status sits on top of
-      `address_map`: **unknown** (a dynamic lease with no hostname, no label and
-      no registered device). The card's **On the wire** row shows the
+      `address_map`: **unknown** (a dynamic lease with no hostname and no
+      label). The card's **On the wire** row shows the
       latest sweep: the MAC that answered and how long ago, "No answer", or
       "Not checked yet". When the answering MAC differs from the one Kea or the
       static record holds, the card warns that a different device answered.
-      `map_cells(rows, devices, seen_macs, seen_age)` adds `seen`,
-      `seen_mac`, `seen_age` and `seen_mismatch` to each cell. Registered
-      devices are placed by the hostname on their live lease, the same match
-      the Devices screen uses; a device with no lease has no square
+      `map_cells(rows, seen_macs, seen_age)` adds `seen`, `seen_mac`,
+      `seen_age` and `seen_mismatch` to each cell
     - **Live redraws:** the map and Activity re-fetch every 30 s and on the
       `overview-changed` event, which every write route sends in `HX-Trigger`,
       so an action shows up at once
@@ -398,26 +394,6 @@ Overview, and 1b adds its charts. Phase 2 was the Quarantine screen (removed in 
       SVG with vega-embed at the card's width. Each has a "Show the numbers"
       table. They draw once on page load and are not re-polled: a 48 h trend
       gains nothing from a 30 s refresh
-- **Devices (`routes/devices.py`, `devices_data.py`).** The device registry:
-  friendly name, hostname, group tag and notes, with Add/Edit/Delete in the page
-  dialog (admin only). The table's IP and MAC come from the live lease carrying
-  the device's hostname (first lease wins, as on the map), and Online from the
-  latest sweep (`None` before one, so "not checked" never reads as "off").
-  Groups are listed with a device count; they're labels only. Rules and shaping
-  live in the pure `devices_data.py`: `device_rows(devices, leases, seen_macs)`,
-  `group_tags`, `validate_device`
-    - **Friendly names** are letters, digits, `_ - .`, starting with a letter
-      or digit, at most 64 characters, since a name travels in a URL path.
-      `new` is reserved, since `GET /devices/new` is the Add form
-    - **Hostname picker** offers only hostnames on live leases
-      (`distinct_real_hostnames`), plus the entry's own if it has gone quiet,
-      and falls back to free text when Kea reports none
-    - **Live updates:** the table polls every 30 s and redraws on
-      `devices-changed`, which dialog saves and deletes send with `close-dialog`
-    - **htmx gotcha:** `hx-swap` is inherited. A button inside an
-      `hx-swap="outerHTML"` section that loads a form into `#dialog-body` must
-      set `hx-swap="innerHTML"` itself, or it replaces `#dialog-body` and every
-      later dialog has nowhere to load
 - **Leases (`routes/leases.py`, `leases_data.py`).** Every lease sorted by
   address (hostname via `real_hostname`, so a reservation label never shows as
   the device's name), type chip, expiry, and an Online column. A live filter
@@ -514,9 +490,8 @@ Overview, and 1b adds its charts. Phase 2 was the Quarantine screen (removed in 
   disable yourself (no button, and `auth.set_disabled` refuses)
 - **Search (`routes/search.py`, `search_data.py`).** The header box; ⌘K or
   Ctrl+K focuses it from any screen, Escape clears it. Each keystroke (200 ms
-  debounce) asks `GET /search?q=` for up to 8 links: registered devices first
-  (by friendly name, hostname or group tag, linking to Devices), then
-  map addresses (by IP, label, hostname or MAC). An address holding a lease
+  debounce) asks `GET /search?q=` for up to 8 links to map addresses (by IP,
+  label, hostname or MAC). An address holding a lease
   links to Leases filtered to it; anything else links to the map. Free
   addresses match by IP only, and queries under 2 characters find nothing
 - `liveness.py` — the latest ARP sweep, kept in memory and saved to
@@ -544,6 +519,10 @@ Overview, and 1b adds its charts. Phase 2 was the Quarantine screen (removed in 
   a banner, never a 500
 - The page dialog (`#dialog-body`, opened by `open-dialog`, closed by
   `close-dialog`) lives in `base.html`, so every screen shares one
+    - **htmx gotcha:** `hx-swap` is inherited. A button inside an
+      `hx-swap="outerHTML"` section that loads a form into `#dialog-body` must
+      set `hx-swap="innerHTML"` itself, or it replaces `#dialog-body` and every
+      later dialog has nowhere to load
 - `cache.py` — `cached(key, ttl_seconds, load)`: a small TTL cache replacing
   `@st.cache_data` for Kea reads (leases 30 s, pool stats 30 s, config 120 s,
   health 20 s). A failed load is never cached
@@ -562,10 +541,7 @@ Overview, and 1b adds its charts. Phase 2 was the Quarantine screen (removed in 
   waits 5 s rather than 2. Each failed check is logged with its reason, so
   `docker logs keanexus` explains a red dot
 - Routes: `GET/POST /login`, `POST /logout`, `GET /` (Overview),
-  `GET /fragments/{address-map,activity,health}`,
-  `GET /devices`, `GET /fragments/devices`,
-  `GET /devices/new`, `GET /devices/{name}`, `POST /devices`,
-  `PUT /devices/{name}`, `DELETE /devices/{name}` (all writes admin-only),
+  `GET /fragments/{address-map,kpis,activity,health}`,
   `GET /leases[?q=]`, `GET /fragments/leases[?q=]`, `POST /leases/sweep` (any
   signed-in user), `GET /leases/new`, `GET /leases/{ip}`, `POST /leases`,
   `PUT /leases/{ip}` (admin), `GET /reservations`, `GET /fragments/reservations`,
@@ -591,7 +567,7 @@ Overview, and 1b adds its charts. Phase 2 was the Quarantine screen (removed in 
 - Templates: `base.html` (the B2 masthead with the real logo, the ⌘K search box,
   account + Sign out, tabs, Help modal), `login.html` + `_login_form.html`
   (no masthead, version, card or heading: a 240px logo over a 240px-wide form on the page background, with light grey centred placeholders as the visible labels and visually hidden `<label>` text for screen readers; a failed sign-in re-renders only the form, with status 200 because HTMX does
-  not swap 4xx bodies), `overview.html`, `devices.html` + `devices/`, `leases.html` + `leases/`, `reservations.html` + `reservations/`, `maintenance/` (panels drawn inside `settings.html`), `settings.html` + `settings/`, `help/`
+  not swap 4xx bodies), `overview.html`, `leases.html` + `leases/`, `reservations.html` + `reservations/`, `maintenance.html` + `maintenance/`, `settings.html` + `settings/`, `help/`
 
 ## API Endpoints
 
@@ -645,10 +621,16 @@ on the LAN, nothing more; not NET_ADMIN) and shares the host's network
 namespace, which is also why uvicorn binds 8502 itself instead of Docker
 mapping a port.
 
-**Device identity keyed on friendly_name, not MAC** — `device_registry` keys on
-a name the household picks and finds the device by the hostname on its lease,
-because a device can change its own MAC (private Wi-Fi addresses) and a docked
-laptop can hold two leases at once.
+**Devices are named by Reservations labels, not a separate registry** — Until
+December 2026 a `device_registry` gave devices friendly names keyed on the
+hostname on their lease. It duplicated what Reservations already does (a
+KeaNexus-only label, with a name-only option that leaves the address dynamic),
+so the Devices screen was removed and Reservations labels are the one way to
+name a device. The tradeoff accepted: a label follows the **MAC**, so a device
+using a private (randomised) Wi-Fi address loses its label when the MAC
+changes; turn private addressing off for the home SSID on such devices. A
+name-only reservation also writes a host entry into Kea's config, where the
+registry touched only SQLite.
 
 ## Testing
 
@@ -661,10 +643,8 @@ module (`--cov=.` in `pyproject.toml`), `web/` included. That includes
 | `tests/test_auth.py`                        | First-admin bootstrap; `check_credentials` (case-insensitive, wrong password, unknown/empty and disabled users, records login); `session_user_if_valid` (current vs old version, disabled, unknown); signed token round trip, no secret, stale version, tampered username, malformed and non-numeric values, `public_user` omits the hash; user-management rules (validation, duplicates, last-admin and self-disable protection)                                                                                                                                                                                                                                                                             |
 | `tests/test_web.py`                         | Web UI phase 0 via `TestClient`: `/healthz`; signed-out redirect (303, or `HX-Redirect` for HTMX); login sets an HttpOnly/SameSite cookie, wrong password shows the error with no session, missing secret explained, plain-form 303; sign-out; sessions ended by password change and disable; CSRF refused without token, with a mismatched token, without the cookie, token written into the page and not rotated; `require_admin`/`kea_client` by role; Help table of contents (fragment vs full page, every link lands on a real heading id, off-allowlist and missing files 404, code blocks skipped); lifespan admin bootstrap and the sampler switch |
 | `tests/test_address_map.py`                | `classify_addresses`: all 256 rows, network/broadcast/gateway, pool vs free and which are editable, dynamic lease (hostname, MAC, time left), declined beats reservation, leased reservation shows reserved with its stored label, legacy Kea hostname as label fallback, offline reservation, masked hostname never shown as real, static entry label/notes/editable, missing `valid-lft` uses Kea's default, malformed prefix rejected; the config helpers |
-| `tests/test_overview_data.py`               | `local_time`; `pool_figures` (declined counted as used, ok/warn/full, zero pool, no stats); `devices_by_ip` (live hostname only); `map_cells` display statuses (unknown, named and reserved leases not unknown) and the full cell shape; legend order; `activity` (one line per change, limit, empty) |
-| `tests/test_web_overview.py`                | Overview routes with a stub Kea (plus `/search`: sign-in, results, no match, too short, live box): needs sign-in, 256 squares + figures + subnet, hover JSON names the registered device, no quarantine anywhere on the page, the Devices tile (none registered, not checked, N online), Kea down still renders with a banner, chart specs and table twins present, trend waits for two samples, the fragments (the old quarantine one 404s); static entries (prefill, free address, pool/network/off-subnet refused, save + close trigger, bad MAC not written, delete, viewer 403); `cache` (reuse, expiry, failures not cached, forget, TTL check); `health` (Kea only, Kea down, Pi-hole needs its own `session` JSON below 500 and another server at the address is down, unreachable is down, a leftover `QUARANTINE_SERVICE_URL` adds no dot) |
-| `tests/test_devices_data.py`                | `device_rows` (order, IP and MAC from the live lease, first lease wins for a shared hostname, no lease means blank and unchecked, online none/false/true), `group_tags`, `validate_device` (bad, reserved and duplicate names, hostname required, edits skip name rules) |
-| `tests/test_web_devices.py`                 | Devices screen with the stub Kea: sign-in, live lease shown, Online follows the sweep, nav says Devices, old quarantine URLs 404, viewer view, fragment polls; dialog (live hostnames offered, create + activity line, validation, edit, delete, unknown 404, viewer 403 on every write) |
+| `tests/test_overview_data.py`               | `local_time`; `pool_figures` (declined counted as used, ok/warn/full, zero pool, no stats); `map_cells` display statuses (unknown; named, labelled and reserved leases not unknown) and the full cell shape; legend order; `activity` (one line per change, limit, empty) |
+| `tests/test_web_overview.py`                | Overview routes with a stub Kea (plus `/search`: sign-in, results, no match, too short, live box): needs sign-in, 256 squares + figures + subnet, the device registry is gone (no hover field, no link, `/devices` 404s), no quarantine anywhere on the page, the Online now tile (not checked, then answered with its age), Kea down still renders with a banner, chart specs and table twins present, trend waits for two samples, the fragments (the old quarantine one 404s); static entries (prefill, free address, pool/network/off-subnet refused, save + close trigger, bad MAC not written, delete, viewer 403); `cache` (reuse, expiry, failures not cached, forget, TTL check); `health` (Kea only, Kea down, Pi-hole needs its own `session` JSON below 500 and another server at the address is down, unreachable is down, a leftover `QUARANTINE_SERVICE_URL` adds no dot) |
 | `tests/test_arp_sweep.py`                   | `sweep` — only responders returned, MACs lowercased, every address probed in one batched `srp` call, targets deduped/sorted/whitespace-stripped, replies from unrequested addresses ignored, empty input sends nothing, `ARP_INTERFACE` honoured, over-cap input rejected, PermissionError / OSError / Scapy errors become `ArpSweepError`; `srp` always patched |
 | `tests/test_leases_data.py`                 | `lease_rows` (numeric sort, fields, masked hostname, type from reservation, online none/true/false, declined, expired, Kea's default lifetime), `expired_lease_ips` (only run-out leases, declined included, sorted, no address skipped), `filter_rows`, `validate_lease` (bad address, outside subnet, bad MAC, duration not a number or out of range), `normalized_mac` |
 | `tests/test_web_liveness.py`                | `sweep_now` keeps the latest and dedupes the count, a failed sweep keeps the previous result, leases without an address skipped; the stored sweep (saved, restored after a restart and still read-only, database read once when empty, unreadable or unwritable database tolerated); the loop runs, survives a failed pass, is idempotent and stops; interval env var (default, floor, junk); `age_label` |
@@ -672,14 +652,14 @@ module (`--cov=.` in `pyproject.toml`), `web/` included. That includes
 | `tests/test_reservations_data.py`           | `reservation_rows` (order, online before/after a sweep for fixed and name-only, all four hostname states, label from KeaNexus then legacy Kea hostname, DROP-class flag, non-MAC reservations not editable), `validate_reservation` (MAC, label, duplicates, address checks, editing itself), config edits (add leaves the input untouched, edit keeps DROP and other fields and drops Kea's hostname, remove, find) |
 | `tests/test_web_reservations.py`            | Reservations screen with an in-memory Kea config: table with labels, viewer view, Kea down; forms (new, edit by any-case MAC, unknown 404); writes (add writes Kea then the label, invalid not sent, Kea refusal leaves the label alone, Kea unreachable, edit reads a fresh config and keeps a DROP added after page load, label moves with the MAC, vanished reservation 404, delete, a DROP-class reservation deletes and shows a DROP chip, delete failures, viewer 403, CSRF) |
 | `tests/test_maintenance_data.py`            | `declined_rows` (only declined, numeric order, Kea's default lifetime), `validate_auto_enable` bounds, `wipe_confirmed` exact word |
-| `tests/test_web_maintenance.py`             | Settings › Maintenance with a recording stub Kea: sits under Settings (Settings tab underlined, subnav current, no main tab), viewers see it in the Settings menu, `/maintenance` redirects (plain and HTMX) and needs sign-in; on/off/unknown/unreachable states, clean pool, Kea down; disable with timer, bad timer not sent, refusals, enable; clear all and one declined, a live lease refused, failures reported; wipe needs the word, wipes the configured subnet, refusal shown; every route refused to viewers and without CSRF |
-| `tests/test_search_data.py`                 | `search`: too-short queries, devices before addresses, label as title with hostname and MAC in the detail, link to Leases only when an address holds a lease, empty addresses match by IP only, capped at 8 |
+| `tests/test_web_maintenance.py`             | Maintenance screen with a recording stub Kea: on/off/unknown/unreachable states, clean pool, Kea down; disable with timer, bad timer not sent, refusals, enable; clear all and one declined, a live lease refused, failures reported; wipe needs the word, wipes the configured subnet, refusal shown; every route refused to viewers and without CSRF |
+| `tests/test_search_data.py`                 | `search`: too-short queries, a hostname match links to its lease, label as title with hostname and MAC in the detail, link to Leases only when an address holds a lease, empty addresses match by IP only, capped at 8 |
 | `tests/test_settings_data.py`               | `settings_values` (fields, lifetime fallbacks), `validate_settings` (every field, pool order, subnet-less config), `with_settings_applied` (pool, lifetimes and timers, list normalising, blank option removed, unrelated options and reservations kept, input untouched, no pools yet, `valid-lft` stripped) |
 | `tests/test_web_settings.py`                | Settings screen: DHCP page, viewer read-only, save onto a fresh config keeps a DROP added after page load, invalid not sent, Kea failures, viewer and CSRF refused, Kea down; Users: list and forms, viewer refused, create, create refusals (mismatch, short, missing, bad name, duplicate), edit another user, mismatch saves nothing, last admin can't be demoted, own password change signs you out, own no-op save doesn't, disable and enable, can't disable yourself |
 | `tests/test_db_users.py`                    | `users` table storage: case-insensitive usernames, duplicate rejection, role CHECK, list omits hashes, active-admin count, `session_version` bumps on every change, `record_login`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `tests/test_db.py`                          | Full CRUD on `ipam_static`, `reservation_labels`, `device_registry` (edits leave the quarantine-era columns alone), `activity_log` (newest first, long summaries trimmed) and `liveness_sweep` (one row kept) via `temp_db` fixture (SQLite in tmp dir)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `tests/test_kea.py`                         | All `KeaClient` methods; `ReadOnlyKeaClient` passes every read command and refuses every write and unknown command before any request; `httpx` patched via `http_mock` fixture                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `tests/test_helpers.py`                     | `fmt_ttl`, `build_reservation_type_sets`, `lease_type`, `build_hostname_override_sets`, `real_hostname`, `distinct_real_hostnames`, `lease_for_reservation`, `pool_stats_with_fallback` (summary, lease-count fallback, unreachable)                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `tests/test_helpers.py`                     | `fmt_ttl`, `build_reservation_type_sets`, `lease_type`, `build_hostname_override_sets`, `real_hostname`, `lease_for_reservation`, `pool_stats_with_fallback` (summary, lease-count fallback, unreachable)                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `tests/test_dashboard_data.py`              | `lease_expiry_buckets` (bucket boundaries, expired leases, declined excluded, missing `valid-lft`), `lease_composition`, `utilisation_points` (gap breaking, declined counted as used, zero total), `leases_issued_since` (cumulative delta, stale baseline rejected, counter reset, missing counter, insufficient history)                                                                                                                                                                                                                                                                                                                                                             |
 | `tests/test_dashboard_charts.py`            | Chart builders: trend needs two samples, timestamps keep their UTC offset (regression), gaps break the line, table newest first; expiry and composition tables and plain inline-data specs; `count_headroom` never zero |
 | `tests/test_version.py`                     | `APP_VERSION` is plain `MAJOR.MINOR.PATCH`, since the UI renders it as `v` + the value; the masthead and Help both show it, the sign-in page doesn't                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |

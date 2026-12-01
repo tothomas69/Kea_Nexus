@@ -5,7 +5,6 @@ with a short list of links; the matching rules live in web/search_data.py.
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-import db
 from kea import KeaClient
 from web.deps import current_user, kea_client
 from web.kea_reads import read_kea
@@ -27,7 +26,7 @@ def search_results(
 	rows = address_rows(kea, data["leases"], data["config"])
 	context = {
 		"query": q.strip(),
-		"results": search(rows, db.get_devices(), q),
+		"results": search(rows, q),
 		"min_length": MIN_QUERY_LENGTH,
 	}
 	return render(request, "_search_results.html", context)

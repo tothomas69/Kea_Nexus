@@ -10,7 +10,7 @@ from a CDN, so it keeps working when the internet connection is down.
 ## Screens
 
 - **Overview**: pool use, active leases, new leases in the last 24 hours,
-  reservations and registered devices. An address map shows all 256 addresses
+  reservations and how many devices are online. An address map shows all 256 addresses
   in the /24, and hovering over one shows its details, including the MAC that
   last answered an ARP sweep. Also charts and an activity feed.
 - **Leases**: every lease, with a live filter, add and edit, and an Online column.

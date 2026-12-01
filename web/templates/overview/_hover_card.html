@@ -16,8 +16,6 @@
 			<template x-if="focus.seen_mismatch"><dt>Warning</dt></template>
 			<template x-if="focus.seen_mismatch"><dd class="hover-card-warning">A different MAC answered for this address</dd></template>
 			<dt>Lease</dt><dd x-text="focus.info || '—'"></dd>
-			<template x-if="focus.device"><dt>Device</dt></template>
-			<template x-if="focus.device"><dd x-text="focus.device"></dd></template>
 			<template x-if="focus.notes"><dt>Notes</dt></template>
 			<template x-if="focus.notes"><dd x-text="focus.notes"></dd></template>
 		</dl>

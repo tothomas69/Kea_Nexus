@@ -1,7 +1,7 @@
 """
 search_data.py — What the header's search (⌘K) finds: any address in the
-map with a label, a hostname or a MAC, and any device in the device
-registry. Pure, so the matching rules are unit-tested.
+map with a label, a hostname or a MAC. Pure, so the matching rules are
+unit-tested.
 """
 
 from address_map import STATUS_DECLINED, STATUS_FREE, STATUS_LEASED, STATUS_SCOPE, AddressRow
@@ -31,20 +31,8 @@ def _address_result(row: AddressRow) -> dict:
 	return {"title": name, "detail": detail, "href": href, "kind": "address"}
 
 
-def _device_result(device: dict) -> dict:
-	detail = " · ".join(
-		part for part in (device.get("hostname"), device.get("group_tag"), "registered") if part
-	)
-	return {
-		"title": device["friendly_name"],
-		"detail": detail,
-		"href": "/devices",
-		"kind": "device",
-	}
-
-
-def search(rows: list[AddressRow], devices: list[dict], query: str) -> list[dict]:
-	"""Up to MAX_RESULTS matches, registered devices first, ignoring case.
+def search(rows: list[AddressRow], query: str) -> list[dict]:
+	"""Up to MAX_RESULTS matching addresses, ignoring case.
 
 	A query shorter than MIN_QUERY_LENGTH finds nothing: one character matches
 	nearly every address and only hides what the person is looking for.
@@ -52,23 +40,10 @@ def search(rows: list[AddressRow], devices: list[dict], query: str) -> list[dict
 	needle = query.strip().lower()
 	if len(needle) < MIN_QUERY_LENGTH:
 		return []
-	device_hits = [
-		_device_result(device)
-		for device in devices
-		if any(
-			needle in (device.get(key) or "").lower()
-			for key in (
-				"friendly_name",
-				"hostname",
-				"last_seen_ip_address",
-				"last_seen_mac_address",
-			)
-		)
-	]
 	address_hits = [
 		_address_result(row)
 		for row in rows
 		if (row.status not in _EMPTY_STATUSES or needle in row.ip)
 		and any(needle in value.lower() for value in (row.ip, row.label, row.hostname, row.mac))
 	]
-	return (device_hits + address_hits)[:MAX_RESULTS]
+	return address_hits[:MAX_RESULTS]

@@ -128,19 +128,6 @@ def real_hostname(lease: dict, override_ips: set, override_macs: set) -> str:
 	return lease.get("hostname", "")
 
 
-def distinct_real_hostnames(leases: list[dict], config: Optional[dict]) -> list[str]:
-	"""Sorted, de-duplicated real hostnames currently observed across leases.
-
-	Used to populate the Devices screen's hostname picker so users
-	select from hostnames Kea actually saw a device report, rather than
-	risk typing a reservation label that will never match a live lease.
-	"""
-	override_ips, override_macs = build_hostname_override_sets(config)
-	hostnames = {real_hostname(lease, override_ips, override_macs) for lease in leases}
-	hostnames.discard("")
-	return sorted(hostnames)
-
-
 def lease_for_reservation(reservation: dict, leases: list[dict]) -> Optional[dict]:
 	"""The live lease matching a reservation, by MAC (falling back to IP if
 	the reservation has no hw-address), or None if the device isn't

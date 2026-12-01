@@ -6,7 +6,6 @@ import helpers
 from helpers import (
 	build_hostname_override_sets,
 	build_reservation_type_sets,
-	distinct_real_hostnames,
 	fmt_ttl,
 	lease_for_reservation,
 	lease_type,
@@ -165,36 +164,6 @@ class TestRealHostname:
 		# by IP/MAC for lease_type purposes, but isn't a hostname override.
 		lease = _make_lease("10.0.0.5", hostname="actual-device-name")
 		assert real_hostname(lease, set(), set()) == "actual-device-name"
-
-
-class TestDistinctRealHostnames:
-	def test_excludes_reservation_label_overrides(self):
-		config = _make_config(
-			[{"ip-address": "10.0.0.5", "hw-address": "aa:bb", "hostname": "label"}]
-		)
-		leases = [_make_lease("10.0.0.5", hostname="label")]
-		assert distinct_real_hostnames(leases, config) == []
-
-	def test_includes_reserved_hostname_without_override(self):
-		config = _make_config([{"ip-address": "10.0.0.5", "hw-address": "aa:bb"}])
-		leases = [_make_lease("10.0.0.5", hostname="real-name")]
-		assert distinct_real_hostnames(leases, config) == ["real-name"]
-
-	def test_includes_dynamic_hostnames(self):
-		leases = [_make_lease("10.0.0.9", hostname="real-name")]
-		assert distinct_real_hostnames(leases, None) == ["real-name"]
-
-	def test_sorted_and_deduplicated(self):
-		leases = [
-			_make_lease("10.0.0.9", hostname="beta"),
-			_make_lease("10.0.0.10", hostname="alpha"),
-			_make_lease("10.0.0.11", hostname="alpha"),
-		]
-		assert distinct_real_hostnames(leases, None) == ["alpha", "beta"]
-
-	def test_empty_hostnames_excluded(self):
-		leases = [_make_lease("10.0.0.9", hostname="")]
-		assert distinct_real_hostnames(leases, None) == []
 
 
 class TestLeaseForReservation:

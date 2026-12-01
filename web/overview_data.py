@@ -108,23 +108,9 @@ def issued_recently(samples: list[dict], now: datetime) -> Optional[int]:
 # --- Address map ---------------------------------------------------------------------
 
 
-def devices_by_ip(devices: list[dict], rows: list[AddressRow]) -> dict[str, dict]:
-	"""Which registered device sits at each address.
-
-	Matched by the hostname the device reports on its live lease, the same way
-	the Devices screen finds it. A device with no lease right now has no square.
-	"""
-	ip_by_hostname = {row.hostname: row.ip for row in rows if row.hostname}
-	matched: dict[str, dict] = {}
-	for device in devices:
-		ip = ip_by_hostname.get(device.get("hostname") or "")
-		if ip and ip not in matched:
-			matched[ip] = device
-	return matched
-
-
-def _display_status(row: AddressRow, device: Optional[dict]) -> str:
-	if row.status == STATUS_LEASED and not row.hostname and not row.label and not device:
+def _display_status(row: AddressRow) -> str:
+	"""A lease with neither a hostname nor a reservation label is a device nobody can name."""
+	if row.status == STATUS_LEASED and not row.hostname and not row.label:
 		return DISPLAY_UNKNOWN
 	return row.status
 
@@ -147,7 +133,6 @@ def _seen_fields(row: AddressRow, seen_macs: Optional[Mapping[str, str]], seen_a
 
 def map_cells(
 	rows: list[AddressRow],
-	devices: list[dict],
 	seen_macs: Optional[Mapping[str, str]] = None,
 	seen_age: str = "",
 ) -> list[dict]:
@@ -155,11 +140,9 @@ def map_cells(
 
 	`seen_macs` is the latest ARP sweep's {ip: mac}, or None before the first.
 	"""
-	matched = devices_by_ip(devices, rows)
 	cells = []
 	for row in rows:
-		device = matched.get(row.ip)
-		status = _display_status(row, device)
+		status = _display_status(row)
 		cells.append(
 			{
 				"octet": row.last_octet,
@@ -172,7 +155,6 @@ def map_cells(
 				"info": row.info,
 				"notes": row.notes,
 				"editable": row.editable,
-				"device": device["friendly_name"] if device else "",
 				**_seen_fields(row, seen_macs, seen_age),
 			}
 		)
