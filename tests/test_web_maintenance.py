@@ -1,6 +1,6 @@
 """
-test_web_maintenance.py — The web UI's Maintenance screen. Kea is a stub that
-records every write, so each test checks exactly what would reach Kea.
+test_web_maintenance.py — The web UI's Settings › Maintenance screen. Kea is a
+stub that records every write, so each test checks exactly what would reach Kea.
 """
 
 import os
@@ -15,7 +15,7 @@ from tests.test_web_overview import _HTMX, _LEASES, _SECRET, StubKea, _sign_in
 from web import cache
 from web.deps import kea_client
 from web.main import create_app
-from web.routes.maintenance import MAINTENANCE_CHANGED_EVENT
+from web.routes.maintenance import MAINTENANCE_CHANGED_EVENT, MAINTENANCE_PAGE_PATH
 
 _DECLINED = {
 	"ip-address": "172.16.17.233",
@@ -87,17 +87,16 @@ def client(temp_db, kea):
 class TestPage:
 	def test_poll_waits_out_a_running_action(self, client):
 		_sign_in(client)
-		page = client.get("/maintenance").text
+		page = client.get(MAINTENANCE_PAGE_PATH).text
 		assert "every 30s[!KeaNexus.busy('maintenance-panels')]" in page
 		assert 'hx-target="#maintenance-panels"' in page
 
 	def test_shows_state_declined_and_lease_count(self, client):
 		_sign_in(client)
-		page = client.get("/maintenance").text
+		page = client.get(MAINTENANCE_PAGE_PATH).text
 		assert "On: handing out" in page
 		assert "172.16.17.233" in page
 		assert "Deletes all 3 leases" in page
-		assert 'href="/maintenance"' in page
 
 	@pytest.mark.parametrize(
 		("enabled", "refused", "text"),
@@ -116,10 +115,38 @@ class TestPage:
 	def test_clean_pool_and_kea_down(self, client, kea):
 		_sign_in(client)
 		kea.leases = _LEASES
-		assert "The pool is clean" in client.get("/maintenance").text
+		assert "The pool is clean" in client.get(MAINTENANCE_PAGE_PATH).text
 		kea.reachable = False
 		cache.clear()
 		assert "Kea can" in client.get("/fragments/maintenance", headers=_HTMX).text
+
+
+class TestUnderSettings:
+	def test_is_a_settings_sub_page_not_a_main_tab(self, client):
+		_sign_in(client)
+		page = client.get(MAINTENANCE_PAGE_PATH).text
+		assert 'href="/settings" class="tab tab-current" aria-current="page"' in page
+		assert 'class="subnav-item subnav-current" aria-current="page">Maintenance</a>' in page
+		assert 'href="/maintenance"' not in page
+
+	def test_viewer_sees_it_in_the_settings_menu(self, client):
+		_sign_in(client, role="viewer")
+		assert f'href="{MAINTENANCE_PAGE_PATH}"' in client.get("/settings").text
+
+	def test_old_path_redirects(self, client):
+		_sign_in(client)
+		response = client.get("/maintenance", follow_redirects=False)
+		assert response.status_code == 303
+		assert response.headers["location"] == MAINTENANCE_PAGE_PATH
+
+	def test_old_path_redirects_htmx(self, client):
+		_sign_in(client)
+		response = client.get("/maintenance", headers=_HTMX)
+		assert response.headers["HX-Redirect"] == MAINTENANCE_PAGE_PATH
+
+	def test_old_path_needs_sign_in(self, client):
+		response = client.get("/maintenance", follow_redirects=False)
+		assert response.headers["location"] == "/login"
 
 
 class TestDhcp:
@@ -244,7 +271,7 @@ class TestAccess:
 
 	def test_viewer_sees_state(self, client):
 		_sign_in(client, role="viewer")
-		assert "can't make changes" in client.get("/maintenance").text
+		assert "can't make changes" in client.get(MAINTENANCE_PAGE_PATH).text
 
 
 class TestActivityRecorded:

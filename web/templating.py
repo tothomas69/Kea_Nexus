@@ -28,7 +28,6 @@ NAV_ITEMS: list[tuple[str, Optional[str]]] = [
 	("Leases", "/leases"),
 	("Reservations", "/reservations"),
 	("Devices", "/devices"),
-	("Maintenance", "/maintenance"),
 	("Settings", "/settings"),
 ]
 
