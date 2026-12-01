@@ -1,5 +1,5 @@
 """
-maintenance_data.py — Pure shaping and input rules for the Maintenance screen.
+maintenance_data.py — Pure shaping and input rules for Settings › Maintenance.
 """
 
 from typing import Optional

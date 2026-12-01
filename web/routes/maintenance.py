@@ -1,7 +1,11 @@
 """
-maintenance.py — The Maintenance screen: turn DHCP off and on, clear declined
+maintenance.py — Settings › Maintenance: turn DHCP off and on, clear declined
 leases, and wipe the lease database. Every action here is admin-only and
 changes Kea at once, so each risky one asks for confirmation first.
+
+The page lives under Settings, at /settings/maintenance. The action routes keep
+their /maintenance/... paths: they are HTMX endpoints, not pages, and moving
+them would gain nothing. /maintenance itself redirects, for old bookmarks.
 """
 
 import time
@@ -22,10 +26,11 @@ from web.maintenance_data import (
 	validate_auto_enable,
 	wipe_confirmed,
 )
-from web.templating import render
+from web.templating import redirect, render
 
 router = APIRouter()
 
+MAINTENANCE_PAGE_PATH = "/settings/maintenance"
 MAINTENANCE_CHANGED_EVENT = "maintenance-changed"
 _HTTP_NOT_FOUND = 404
 _DEFAULT_SUBNET_ID = 1
@@ -62,11 +67,19 @@ def _panels(
 	return render(request, "maintenance/_panels.html", _context(kea, user, notice))
 
 
-@router.get("/maintenance")
+@router.get(MAINTENANCE_PAGE_PATH)
 def maintenance_page(
 	request: Request, user: dict = Depends(current_user), kea: KeaClient = Depends(kea_client)
 ) -> Response:
-	return render(request, "maintenance.html", _context(kea, user))
+	"""Open to viewers, who see the state with every button disabled."""
+	context = {**_context(kea, user), "section": "maintenance"}
+	return render(request, "settings.html", context)
+
+
+@router.get("/maintenance")
+def old_maintenance_page(request: Request, user: dict = Depends(current_user)) -> Response:
+	"""Maintenance was a top-level tab until it moved under Settings; keep old links working."""
+	return redirect(request, MAINTENANCE_PAGE_PATH)
 
 
 @router.get("/fragments/maintenance")

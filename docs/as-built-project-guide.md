@@ -440,8 +440,14 @@ Overview, and 1b adds its charts. Phase 2 was the Quarantine screen (removed in 
       fields like `client-classes: ["DROP"]`
     - Labels are written only after Kea accepts the change (`config-set` +
       `config-write`), and move with the MAC when it changes
-- **Maintenance (`routes/maintenance.py`, `maintenance_data.py`).** DHCP on/off,
-  declined leases, and wiping the lease database; every action admin-only
+- **Settings › Maintenance (`/settings/maintenance`; `routes/maintenance.py`,
+  `maintenance_data.py`).** DHCP on/off, declined leases, and wiping the lease
+  database; every action admin-only, and viewers see the state with the buttons
+  disabled. It was a top-level tab until December 2026; it now renders inside
+  `settings.html` (`section == "maintenance"`), and `/maintenance` redirects
+  there (303, or `HX-Redirect` for HTMX) so old bookmarks keep working. The
+  action routes keep their `/maintenance/...` paths: they are HTMX endpoints,
+  not pages
     - **DHCP state comes from Kea**, via `KeaClient.get_dhcp_enabled()`
       (`status-get`'s `dhcp-state.globally-disabled`), read on every render and
       never cached. The Streamlit tab kept it in session state, which was wrong
@@ -541,7 +547,8 @@ Overview, and 1b adds its charts. Phase 2 was the Quarantine screen (removed in 
   `PUT /leases/{ip}` (admin), `GET /reservations`, `GET /fragments/reservations`,
   `GET /reservations/new`, `GET /reservations/{mac}`, `POST /reservations`,
   `PUT /reservations/{mac}`, `DELETE /reservations/{mac}` (admin),
-  `GET /maintenance`, `GET /fragments/maintenance`, `GET`/`POST /maintenance/dhcp/disable`,
+  `GET /settings/maintenance` (any user), `GET /maintenance` (redirects there),
+  `GET /fragments/maintenance`, `GET`/`POST /maintenance/dhcp/disable`,
   `POST /maintenance/dhcp/enable`, `POST /maintenance/declined/clear`,
   `POST /maintenance/declined/{ip}/clear`, `GET`/`POST /maintenance/wipe` (admin),
   `GET /settings` (any user), `PUT /settings/dhcp`, `GET`/`PUT /settings/display`
