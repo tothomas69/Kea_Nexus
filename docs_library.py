@@ -18,7 +18,7 @@ _DOCS_DIRECTORY = Path(__file__).resolve().parent / "docs"
 # (display title, filename). Operator-facing only — the as-built guide and PRD
 # are developer notes and stay out of the app.
 ARTICLES: list[tuple[str, str]] = [
-	("Devices and Who's Online", "devices-and-whos-online.md"),
+	("Who's Online", "whos-online.md"),
 ]
 
 _ALLOWED_FILENAMES = {filename for _, filename in ARTICLES}

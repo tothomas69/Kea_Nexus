@@ -34,7 +34,6 @@ from helpers import build_hostname_override_sets
 from kea import KeaClient
 from web import cache, liveness
 from web.deps import current_user, kea_client, require_admin
-from web.devices_data import device_rows
 from web.health import service_health
 from web.kea_reads import read_kea
 from web.overview_data import (
@@ -89,7 +88,7 @@ def _map_context(kea: KeaClient) -> dict:
 	seen_macs = sweep.seen_macs if sweep else None
 	seen_age = liveness.age_label(sweep, time.time()) if sweep else ""
 	return {
-		"cells": map_cells(rows, db.get_devices(), seen_macs, seen_age),
+		"cells": map_cells(rows, seen_macs, seen_age),
 		"legend": legend(),
 		"subnet": ((data["config"] or {}).get("subnet4") or [{}])[0].get("subnet", ""),
 		"kea_error": data["kea_error"],
@@ -101,7 +100,7 @@ def _activity_context() -> dict:
 	return {"activity": activity(db.get_activity(limit=_ACTIVITY_LINES), _ACTIVITY_LINES)}
 
 
-def _kpi_context(stats: Optional[dict], config: Optional[dict], leases: list[dict]) -> dict:
+def _kpi_context(stats: Optional[dict], config: Optional[dict]) -> dict:
 	since = datetime.fromtimestamp(time.time() - _HISTORY_WINDOW_SECONDS, tz=timezone.utc)
 	samples = db.get_pool_samples(since=since.isoformat())
 	reservations = subnet_reservations(config)
@@ -110,20 +109,8 @@ def _kpi_context(stats: Optional[dict], config: Optional[dict], leases: list[dic
 		"issued": issued_recently(samples, datetime.now(timezone.utc)),
 		"reservation_count": len(reservations),
 		"fixed_count": sum(1 for reservation in reservations if reservation.get("ip-address")),
-		**_devices_context(leases),
 		**_online_context(),
 	}
-
-
-def _devices_context(leases: list[dict]) -> dict:
-	"""The Devices tile: how many are registered, and how many answered the last sweep.
-
-	online is None before any sweep, so the tile can say "not checked yet".
-	"""
-	sweep = liveness.latest()
-	rows = device_rows(db.get_devices(), leases, sweep.seen_macs if sweep else None)
-	online = None if sweep is None else sum(1 for row in rows if row["online"])
-	return {"device_count": len(rows), "devices_online": online}
 
 
 def _online_context() -> dict:
@@ -169,7 +156,7 @@ def overview(
 	request: Request, user: dict = Depends(current_user), kea: KeaClient = Depends(kea_client)
 ) -> Response:
 	context = _map_context(kea)
-	context.update(_kpi_context(context["stats"], context["config"], context["leases"]))
+	context.update(_kpi_context(context["stats"], context["config"]))
 	context.update(_activity_context())
 	context.update(_charts_context(context["leases"], context["config"]))
 	return render(request, "overview.html", {"user": user, "is_admin": _is_admin(user), **context})
@@ -191,7 +178,7 @@ def kpis_fragment(
 	read_kea is cached, so this poll costs no extra Kea round-trips.
 	"""
 	data = read_kea(kea)
-	context = _kpi_context(data["stats"], data["config"], data["leases"])
+	context = _kpi_context(data["stats"], data["config"])
 	return render(request, "overview/_kpis.html", context)
 
 

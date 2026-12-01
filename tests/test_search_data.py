@@ -20,47 +20,35 @@ ROWS = [
 	AddressRow("172.16.17.200", 200, "scope"),
 	AddressRow("172.16.17.250", 250, "free"),
 ]
-DEVICES = [
-	{
-		"friendly_name": "kids_ipad",
-		"hostname": "kids-ipad",
-		"group_tag": "kids",
-	},
-]
 
 
 def test_too_short_finds_nothing():
-	assert search(ROWS, DEVICES, " k ") == []
+	assert search(ROWS, " k ") == []
 
 
-def test_devices_first_then_addresses():
-	results = search(ROWS, DEVICES, "kids")
-	assert [result["title"] for result in results] == ["kids_ipad", "kids-ipad"]
-	assert results[0] == {
-		"title": "kids_ipad",
-		"detail": "kids-ipad · kids · registered",
-		"href": "/devices",
-		"kind": "device",
-	}
-	assert results[1]["href"] == "/leases?q=172.16.17.120"
+def test_hostname_match_links_to_its_lease():
+	results = search(ROWS, "kids")
+	assert [result["title"] for result in results] == ["kids-ipad"]
+	assert results[0]["href"] == "/leases?q=172.16.17.120"
+	assert results[0]["kind"] == "address"
 
 
 def test_label_beats_hostname_for_the_title_and_mac_matches():
-	result = search(ROWS, [], "A0:CE")[0]
+	result = search(ROWS, "A0:CE")[0]
 	assert result["title"] == "Tom's Mac"
 	assert result["detail"] == "172.16.17.177 · macbook-pro · a0:ce:c8:8f:42:e5 · reserved"
 
 
 def test_static_without_lease_links_to_the_map():
-	assert search(ROWS, [], "nas")[0]["href"] == "/"
+	assert search(ROWS, "nas")[0]["href"] == "/"
 
 
 def test_empty_addresses_only_match_by_ip():
-	assert search(ROWS, [], "scope") == []
-	titles = [result["title"] for result in search(ROWS, [], "17.250")]
+	assert search(ROWS, "scope") == []
+	titles = [result["title"] for result in search(ROWS, "17.250")]
 	assert titles == ["172.16.17.250"]
 
 
 def test_capped():
 	rows = [AddressRow(f"172.16.17.{n}", n, "leased", hostname=f"device-{n}") for n in range(20)]
-	assert len(search(rows, [], "device")) == MAX_RESULTS
+	assert len(search(rows, "device")) == MAX_RESULTS

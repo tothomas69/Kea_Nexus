@@ -22,20 +22,18 @@
 			{% if issued is none %}New-lease count needs more history{% else %}+{{ issued }} in the last 24 h{% endif %}
 			{% if pool and pool.declined %} · {{ pool.declined }} declined{% endif %}
 		</div>
-		<div class="kpi-note">
-			{% if online_count is none %}Online now: not checked yet{% else %}<span class="online-text">{{ online_count }} on the network</span> · swept {{ online_age }}{% endif %}
-		</div>
 	</div>
 	<div class="card kpi">
 		<div class="kpi-label">Reservations</div>
 		<div class="kpi-value">{{ reservation_count }}</div>
 		<div class="kpi-note">{{ fixed_count }} with a fixed IP</div>
 	</div>
+	{# ARP proves presence only, so the note never says "offline". #}
 	<div class="card kpi">
-		<div class="kpi-label">Devices</div>
-		<div class="kpi-value">{{ device_count }}</div>
+		<div class="kpi-label">Online now</div>
+		<div class="kpi-value">{{ "—" if online_count is none else online_count }}</div>
 		<div class="kpi-note">
-			{% if not device_count %}None registered yet{% elif devices_online is none %}Online: not checked yet{% else %}<span class="online-text">{{ devices_online }} online now</span>{% endif %}
+			{% if online_count is none %}Not checked yet{% else %}<span class="online-text">answered the last sweep</span> · {{ online_age }}{% endif %}
 		</div>
 	</div>
 </section>

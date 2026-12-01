@@ -50,7 +50,7 @@ class TestReadArticle:
 			"../../etc/passwd",
 			"/etc/passwd",
 			"as-built-project-guide.md",
-			"devices-and-whos-online.md/../../.env",
+			"whos-online.md/../../.env",
 			"",
 		],
 	)
@@ -63,9 +63,7 @@ class TestReadArticle:
 
 class TestArticleTitle:
 	def test_returns_the_display_title(self):
-		assert (
-			docs_library.article_title("devices-and-whos-online.md") == "Devices and Who's Online"
-		)
+		assert docs_library.article_title("whos-online.md") == "Who's Online"
 
 	def test_rejects_an_unlisted_filename(self):
 		with pytest.raises(KeyError):

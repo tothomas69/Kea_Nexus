@@ -225,7 +225,7 @@ class TestHelp:
 		_sign_in(client)
 		response = client.get("/help")
 		assert "<header" in response.text
-		assert "Devices and Who&#39;s Online" in response.text
+		assert "Who&#39;s Online" in response.text
 
 	def test_every_table_of_contents_link_lands_on_a_real_heading(self, client):
 		_add_user()
@@ -247,7 +247,7 @@ class TestHelp:
 		_add_user()
 		_sign_in(client)
 		with patch("web.help_content.read_article", side_effect=FileNotFoundError):
-			assert client.get("/help/devices-and-whos-online.md").status_code == 404
+			assert client.get("/help/whos-online.md").status_code == 404
 
 	def test_section_headings_skip_code_blocks(self):
 		source = "# Title\n\n## First\n\n```bash\n## not a heading\n```\n\n## Second step\n"

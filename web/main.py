@@ -22,7 +22,6 @@ from web.deps import NotSignedIn
 from web.liveness import start_sweep_loop
 from web.routes import (
 	auth_routes,
-	devices,
 	help_routes,
 	leases,
 	maintenance,
@@ -93,7 +92,6 @@ def create_app(start_background_work: bool = True, start_liveness_sweep: bool = 
 	app.include_router(auth_routes.router)
 	app.include_router(pages.router)
 	app.include_router(overview.router)
-	app.include_router(devices.router)
 	app.include_router(leases.router)
 	app.include_router(reservations.router)
 	app.include_router(maintenance.router)

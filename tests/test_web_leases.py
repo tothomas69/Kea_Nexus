@@ -165,10 +165,10 @@ class TestSweep:
 
 	def test_overview_shows_the_online_count(self, client):
 		headers = _sign_in(client)
-		assert "Online now: not checked yet" in client.get("/").text
+		assert "Not checked yet" in client.get("/").text
 		with patch(_SWEEP, return_value={"172.16.17.164": "aa:bb:cc:00:00:a4"}):
 			client.post("/leases/sweep", headers=headers)
-		assert "1 on the network" in client.get("/").text
+		assert "answered the last sweep" in client.get("/").text
 
 	def test_address_map_carries_the_mac_that_answered(self, client):
 		headers = _sign_in(client)

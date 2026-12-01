@@ -85,7 +85,7 @@ class StubKea(KeaClient):
 @pytest.fixture(autouse=True)
 def fresh_cache():
 	# The latest sweep lives in process memory too: clear it, or a sweep from
-	# an earlier test leaks into "Online: not checked yet" assertions here.
+	# an earlier test leaks into "Not checked yet" assertions here.
 	cache.clear()
 	liveness.reset()
 	yield
@@ -115,10 +115,6 @@ def _sign_in(client, role="admin"):
 	return headers
 
 
-def _register_kids_ipad():
-	db.upsert_device("kids_ipad", "kids-ipad", group_tag="kids")
-
-
 class TestOverviewPage:
 	def test_needs_sign_in(self, client):
 		assert client.get("/", follow_redirects=False).status_code == 303
@@ -131,29 +127,25 @@ class TestOverviewPage:
 		assert "172.16.17.0/24" in page
 		assert 'id="address-cells"' in page
 
-	def test_hover_data_names_the_registered_device(self, client):
+	def test_device_registry_is_gone(self, client):
 		_sign_in(client)
-		_register_kids_ipad()
 		page = client.get("/").text
-		assert '"device": "kids_ipad"' in page
+		assert '"device":' not in page
+		assert 'href="/devices"' not in page
+		assert client.get("/devices").status_code == 404
 
 	def test_no_quarantine_left_on_the_page(self, client):
 		_sign_in(client)
-		_register_kids_ipad()
 		page = client.get("/").text
 		assert "quarantine" not in page.lower()
 
-	def test_devices_tile_counts_registered_and_online(self, client):
+	def test_online_tile_follows_the_sweep(self, client):
 		_sign_in(client)
-		_register_kids_ipad()  # kids-ipad holds 172.16.17.164 in _LEASES
-		assert "Online: not checked yet" in client.get("/").text
+		page = client.get("/").text
+		assert "Online now" in page and "Not checked yet" in page
 		with patch("web.liveness.arp_sweep", return_value={"172.16.17.164": "f0:18:98:3a:77:10"}):
 			liveness.sweep_now(["172.16.17.164"])
-		assert "1 online now" in client.get("/").text
-
-	def test_devices_tile_with_nothing_registered(self, client):
-		_sign_in(client)
-		assert "None registered yet" in client.get("/").text
+		assert "answered the last sweep</span> · just now" in client.get("/").text
 
 	def test_kea_down_still_renders_with_a_banner(self, client, stub_kea):
 		_sign_in(client)
@@ -192,14 +184,13 @@ class TestOverviewPage:
 	def test_kpis_refresh_on_their_own(self, client):
 		"""The strip has its own fragment, so a sweep shows up without a page reload."""
 		_sign_in(client)
-		_register_kids_ipad()
 		page = client.get("/").text
 		assert 'id="kpis"' in page
 		assert "every 30s, overview-changed from:body, page-visible from:body" in page
-		assert "Online: not checked yet" in client.get("/fragments/kpis", headers=_HTMX).text
+		assert "Not checked yet" in client.get("/fragments/kpis", headers=_HTMX).text
 		with patch("web.liveness.arp_sweep", return_value={"172.16.17.164": "f0:18:98:3a:77:10"}):
 			liveness.sweep_now(["172.16.17.164"])
-		assert "1 online now" in client.get("/fragments/kpis", headers=_HTMX).text
+		assert "answered the last sweep" in client.get("/fragments/kpis", headers=_HTMX).text
 
 	def test_live_js_is_loaded_and_panels_wake(self, client):
 		_sign_in(client)
@@ -449,9 +440,8 @@ class TestSearch:
 
 	def test_results(self, client):
 		_sign_in(client)
-		_register_kids_ipad()
 		text = client.get("/search?q=kids", headers=_HTMX).text
-		assert "kids_ipad" in text and "/leases?q=172.16.17.164" in text
+		assert "kids-ipad" in text and "/leases?q=172.16.17.164" in text
 
 	def test_no_match_and_too_short(self, client):
 		_sign_in(client)
