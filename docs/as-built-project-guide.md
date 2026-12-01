@@ -464,8 +464,14 @@ Overview, and 1b adds its charts. Phase 2 was the Quarantine screen (removed in 
       fields like `client-classes: ["DROP"]`
     - Labels are written only after Kea accepts the change (`config-set` +
       `config-write`), and move with the MAC when it changes
-- **Maintenance (`routes/maintenance.py`, `maintenance_data.py`).** DHCP on/off,
-  declined leases, and wiping the lease database; every action admin-only
+- **Settings › Maintenance (`/settings/maintenance`; `routes/maintenance.py`,
+  `maintenance_data.py`).** DHCP on/off, declined leases, and wiping the lease
+  database; every action admin-only, and viewers see the state with the buttons
+  disabled. It was a top-level tab until December 2026; it now renders inside
+  `settings.html` (`section == "maintenance"`), and `/maintenance` redirects
+  there (303, or `HX-Redirect` for HTMX) so old bookmarks keep working. The
+  action routes keep their `/maintenance/...` paths: they are HTMX endpoints,
+  not pages
     - **DHCP state comes from Kea**, via `KeaClient.get_dhcp_enabled()`
       (`status-get`'s `dhcp-state.globally-disabled`), read on every render and
       never cached. The Streamlit tab kept it in session state, which was wrong
@@ -565,7 +571,8 @@ Overview, and 1b adds its charts. Phase 2 was the Quarantine screen (removed in 
   `PUT /leases/{ip}` (admin), `GET /reservations`, `GET /fragments/reservations`,
   `GET /reservations/new`, `GET /reservations/{mac}`, `POST /reservations`,
   `PUT /reservations/{mac}`, `DELETE /reservations/{mac}` (admin),
-  `GET /maintenance`, `GET /fragments/maintenance`, `GET`/`POST /maintenance/dhcp/disable`,
+  `GET /settings/maintenance` (any user), `GET /maintenance` (redirects there),
+  `GET /fragments/maintenance`, `GET`/`POST /maintenance/dhcp/disable`,
   `POST /maintenance/dhcp/enable`, `POST /maintenance/declined/clear`,
   `POST /maintenance/declined/{ip}/clear`, `GET`/`POST /maintenance/wipe` (admin),
   `GET /settings` (any user), `PUT /settings/dhcp`, `GET`/`PUT /settings/display`
@@ -584,7 +591,7 @@ Overview, and 1b adds its charts. Phase 2 was the Quarantine screen (removed in 
 - Templates: `base.html` (the B2 masthead with the real logo, the ⌘K search box,
   account + Sign out, tabs, Help modal), `login.html` + `_login_form.html`
   (no masthead, version, card or heading: a 240px logo over a 240px-wide form on the page background, with light grey centred placeholders as the visible labels and visually hidden `<label>` text for screen readers; a failed sign-in re-renders only the form, with status 200 because HTMX does
-  not swap 4xx bodies), `overview.html`, `devices.html` + `devices/`, `leases.html` + `leases/`, `reservations.html` + `reservations/`, `maintenance.html` + `maintenance/`, `settings.html` + `settings/`, `help/`
+  not swap 4xx bodies), `overview.html`, `devices.html` + `devices/`, `leases.html` + `leases/`, `reservations.html` + `reservations/`, `maintenance/` (panels drawn inside `settings.html`), `settings.html` + `settings/`, `help/`
 
 ## API Endpoints
 
@@ -665,7 +672,7 @@ module (`--cov=.` in `pyproject.toml`), `web/` included. That includes
 | `tests/test_reservations_data.py`           | `reservation_rows` (order, online before/after a sweep for fixed and name-only, all four hostname states, label from KeaNexus then legacy Kea hostname, DROP-class flag, non-MAC reservations not editable), `validate_reservation` (MAC, label, duplicates, address checks, editing itself), config edits (add leaves the input untouched, edit keeps DROP and other fields and drops Kea's hostname, remove, find) |
 | `tests/test_web_reservations.py`            | Reservations screen with an in-memory Kea config: table with labels, viewer view, Kea down; forms (new, edit by any-case MAC, unknown 404); writes (add writes Kea then the label, invalid not sent, Kea refusal leaves the label alone, Kea unreachable, edit reads a fresh config and keeps a DROP added after page load, label moves with the MAC, vanished reservation 404, delete, a DROP-class reservation deletes and shows a DROP chip, delete failures, viewer 403, CSRF) |
 | `tests/test_maintenance_data.py`            | `declined_rows` (only declined, numeric order, Kea's default lifetime), `validate_auto_enable` bounds, `wipe_confirmed` exact word |
-| `tests/test_web_maintenance.py`             | Maintenance screen with a recording stub Kea: on/off/unknown/unreachable states, clean pool, Kea down; disable with timer, bad timer not sent, refusals, enable; clear all and one declined, a live lease refused, failures reported; wipe needs the word, wipes the configured subnet, refusal shown; every route refused to viewers and without CSRF |
+| `tests/test_web_maintenance.py`             | Settings › Maintenance with a recording stub Kea: sits under Settings (Settings tab underlined, subnav current, no main tab), viewers see it in the Settings menu, `/maintenance` redirects (plain and HTMX) and needs sign-in; on/off/unknown/unreachable states, clean pool, Kea down; disable with timer, bad timer not sent, refusals, enable; clear all and one declined, a live lease refused, failures reported; wipe needs the word, wipes the configured subnet, refusal shown; every route refused to viewers and without CSRF |
 | `tests/test_search_data.py`                 | `search`: too-short queries, devices before addresses, label as title with hostname and MAC in the detail, link to Leases only when an address holds a lease, empty addresses match by IP only, capped at 8 |
 | `tests/test_settings_data.py`               | `settings_values` (fields, lifetime fallbacks), `validate_settings` (every field, pool order, subnet-less config), `with_settings_applied` (pool, lifetimes and timers, list normalising, blank option removed, unrelated options and reservations kept, input untouched, no pools yet, `valid-lft` stripped) |
 | `tests/test_web_settings.py`                | Settings screen: DHCP page, viewer read-only, save onto a fresh config keeps a DROP added after page load, invalid not sent, Kea failures, viewer and CSRF refused, Kea down; Users: list and forms, viewer refused, create, create refusals (mismatch, short, missing, bad name, duplicate), edit another user, mismatch saves nothing, last admin can't be demoted, own password change signs you out, own no-op save doesn't, disable and enable, can't disable yourself |

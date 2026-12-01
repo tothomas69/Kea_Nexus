@@ -4,11 +4,12 @@
 <div class="screen-head">
 	<div>
 		<h1>Settings</h1>
-		<p class="muted">{% if section == "users" %}Who can sign in to KeaNexus, and what they may do.{% elif section == "display" %}How KeaNexus looks for you. These choices are yours alone.{% else %}The subnet's DHCP settings. Saving changes Kea at once and writes kea-dhcp4.conf.{% endif %}</p>
+		<p class="muted">{% if section == "users" %}Who can sign in to KeaNexus, and what they may do.{% elif section == "display" %}How KeaNexus looks for you. These choices are yours alone.{% elif section == "maintenance" %}Actions that change Kea at once, for everyone on the network.{% else %}The subnet's DHCP settings. Saving changes Kea at once and writes kea-dhcp4.conf.{% endif %}</p>
 	</div>
 </div>
 <nav class="subnav" aria-label="Settings">
 	<a href="/settings" class="subnav-item{% if section == 'dhcp' %} subnav-current{% endif %}"{% if section == 'dhcp' %} aria-current="page"{% endif %}>DHCP</a>
+	<a href="/settings/maintenance" class="subnav-item{% if section == 'maintenance' %} subnav-current{% endif %}"{% if section == 'maintenance' %} aria-current="page"{% endif %}>Maintenance</a>
 	{% if is_admin %}<a href="/settings/users" class="subnav-item{% if section == 'users' %} subnav-current{% endif %}"{% if section == 'users' %} aria-current="page"{% endif %}>Users</a>{% endif %}
 	<a href="/settings/display" class="subnav-item{% if section == 'display' %} subnav-current{% endif %}"{% if section == 'display' %} aria-current="page"{% endif %}>Display</a>
 </nav>
@@ -16,6 +17,9 @@
 {% include "settings/_users.html" %}
 {% elif section == "display" %}
 {% include "settings/_display.html" %}
+{% elif section == "maintenance" %}
+{% if not is_admin %}<p class="muted small">Viewers can see the state here but can't make changes.</p>{% endif %}
+{% include "maintenance/_panels.html" %}
 {% else %}
 {% if kea_error %}<p class="banner banner-error" role="alert">Kea can't be reached right now, so the settings below may be blank and can't be saved.</p>{% endif %}
 {% if not is_admin %}<p class="muted small">Viewers can see these settings but can't change them.</p>{% endif %}

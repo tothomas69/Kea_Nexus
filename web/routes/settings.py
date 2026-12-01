@@ -1,6 +1,7 @@
 """
 settings.py — The Settings screen: the subnet's DHCP settings, and (admins
-only) the Users panel.
+only) the Users panel. Settings › Maintenance shares this page's template but
+its routes live in web/routes/maintenance.py.
 
 DHCP settings are saved onto a config read fresh from Kea, for the same
 reason as Reservations: Kea's config can be edited outside KeaNexus.
